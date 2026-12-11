@@ -13,6 +13,7 @@ authors = [{name='University of North Texas Libraries', email='mark.phillips@unt
 dependencies = [
     'django ~= 6.1.2',
     'openai ~= 3.63.0',
+    'markdown ~= 3.11.4',
 ]
 requires-python = '~= 3.14.8'
 license = {file = 'LICENSE.txt'}

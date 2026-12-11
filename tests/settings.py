@@ -11,6 +11,9 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 from pathlib import Path
+import json
+
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -37,6 +40,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'askit',
 ]
 
 MIDDLEWARE = [
@@ -125,3 +129,21 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+LOGIN_URL = '/admin/login/'
+
+with open(BASE_DIR / 'secrets.json') as f:
+    secrets = json.loads(f.read())
+
+def get_secret(setting, secrets=secrets):
+    try:
+        return secrets[setting]
+    except KeyError:
+        error_msg = f'Set the {setting} Django setting.'
+        raise ImproperlyConfigured(error_msg)
+
+ASKIT_AI_API_KEY = get_secret('ASKIT_AI_API_KEY')
+
+ASKIT_AI_URL = get_secret('ASKIT_AI_URL')
+
+ASKIT_AI_MODEL = get_secret('ASKIT_AI_MODEL')

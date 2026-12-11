@@ -1,0 +1,284 @@
+{% load filters %}
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<meta name="csrf-token" content="{{ csrf_token }}"/>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <title>Ask-it!</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+      body {
+        display: flex;
+        height: 100vh;
+        background-color: #f7f7f8;
+      }
+
+      .sidebar {
+        background-color: #202123;
+        color: white;
+        height: 100%;
+        overflow-y: auto;
+      }
+      .chat-thread-link {
+        display: block;
+        padding: 8px 10px;
+        text-decoration: none;
+        color: #ccc;
+        font-size: 14px;
+        border-radius: 4px;
+        margin-bottom: 5px;
+        cursor: pointer;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .chat-thread-link:hover {
+        background-color: #373a3d;
+      }
+
+      .main-content {
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+      }
+      .chat-display {
+        flex-grow: 1;
+        overflow-y: auto;
+        padding: 20px;
+      }
+      .chat-input-area {
+        padding: 20px;
+        background-color: #f0f0f1;
+        border-top: 1px solid #ddd;
+        box-sizing: border-box;
+      }
+      #chat-input {
+        width: 100%;
+        max-width: 768px;
+        resize: none;
+      }
+      .message-container {
+        display: flex;
+        margin-bottom: 15px;
+        width: 100%;
+      }
+      .message-bubble {
+        max-width: 75%;
+        padding: 10px 15px;
+        border-radius: 15px;
+        line-height: 1.4;
+        word-wrap: break-word;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+      }
+      .system-message .message-bubble {
+        background-color: #e6e6e6;
+        border-bottom-left-radius: 2px;
+      }
+      .user-message {
+        justify-content: flex-end;
+      }
+      .user-message .message-bubble {
+        background-color: #007bff;
+        color: white;
+        border-bottom-right-radius: 2px;
+      }
+
+			/* Loading Indicator Styling */
+      .loading-indicator {
+        justify-content: flex-start !important;
+        padding-top: 10px;
+        color: #6c757d;
+      }
+      .loading-indicator .message-bubble {
+        background-color: #e6e6e6;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+			}
+    </style>
+  </head>
+  <body>
+		<!-- Left Sidebar -->
+    <div class="sidebar col-lg-3 col-12 d-none d-md-block">
+			<!-- New Chat Button -->
+			<a class="new-chat-btn btn btn-primary w-100 mb-3" href="{% url 'home' %}">➕ New Chat</a>
+      
+			<!-- Chat History -->
+      <div class="chat-history flex-grow-1 overflow-auto">
+        <h4 class="text-white">History</h4>
+				{% for thread in threads %}
+				<a href="{% url 'home_thread' thread.id %}" class="chat-thread-link">{{ thread.messages.first.content }}</a>
+				{% endfor %}
+      </div>
+    </div>
+
+		<!-- Main Content Area -->
+    <div class="main-content col-lg-9 col-12">
+      
+      <!-- Message Display Area -->
+      <div class="chat-display" id="chat-display">
+				{% if current_thread %}
+				{% for message in current_thread.messages.all %}
+				<div class="message-container {{ message.get_role_display }}-message">
+				  <div class="message-bubble">
+						{{ message.content|md_to_html }}
+					</div>
+				</div>
+				{% endfor %}
+				{% endif %}
+      </div>
+
+      <!-- Input Footer -->
+      <div class="chat-input-area">
+        <textarea
+          id="chat-input"
+          class="form-control"
+          placeholder="How can I assist you today?"
+          rows="1"
+          style="max-width: 768px;"
+        ></textarea>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+		<script>
+      document.addEventListener('DOMContentLoaded', function() {
+        const chatDisplay = document.getElementById('chat-display');
+        const chatInput = document.getElementById('chat-input');
+
+        // =========================================================================
+        // UTILITY FUNCTIONS
+        // =========================================================================
+
+        function scrollToBottom() {
+          chatDisplay.scrollTop = chatDisplay.scrollHeight;
+        }
+
+        function appendMessage(messageHtml, containerClass) {
+          const container = document.createElement('div');
+          container.className = `message-container ${containerClass}`;
+          container.innerHTML = messageHtml;
+          chatDisplay.appendChild(container);
+          scrollToBottom();
+        }
+
+        function showLoading() {
+          const loadingHtml = `
+            <div class="message-bubble">
+              <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+              Thinking...
+            </div>
+          `;
+          appendMessage(loadingHtml, 'system-message loading-indicator');
+        }
+
+        function removeLoading() {
+          // Check if the last element exists and matches the loading indicator class
+          const lastChild = chatDisplay.lastElementChild;
+          if (lastChild && lastChild.classList.contains('loading-indicator')) {
+            lastChild.remove();
+          }
+        }
+
+        // =========================================================================
+        // MAIN LOGIC
+        // =========================================================================
+
+        async function sendMessage() {
+					const newThread = document.getElementById('chat-display').children.length === 0;
+          const userText = chatInput.value.trim();
+					let redirectUrl = "";
+          if (userText === "") {
+            return; // Do nothing if the input is empty
+          }
+          // Clear the input field immediately
+          chatInput.value = '';
+          // Put the user's message in the main chat immediately
+          const userBubbleHtml = `<div class="message-bubble">${userText}</div>`;
+          appendMessage(userBubbleHtml, 'user-message');
+          // Show the loading indicator
+          showLoading();
+          // Disable input while waiting for response
+          chatInput.disabled = true;
+          // --- API CALL LOGIC ---
+          try {
+						// If it's an existing thread, we're just getting new responses and adding them to the chat
+						const responseApi = {% if current_thread %}"{% url 'response_json' current_thread.id %}"{% else %}"{% url 'new_thread_json' %}"{% endif %};
+						const postPayload = JSON.stringify({message: userText});
+						const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content");
+						let responseContent = "";
+						try {
+							// Use fetch to send the POST request
+							const response = await fetch(responseApi, {
+								method: 'POST',
+								headers: {
+									'X-CSRFToken': csrfToken,
+									'Content-Type': 'application/json',
+								},
+								body: postPayload
+							});
+							// Check for HTTP errors (400, 500, etc.)
+							if (!response.ok){
+								// Throw an error to jump straight to the catch block
+								throw new Error('HTTP error! Status: ${response.status} ${response.statusText}');
+							}
+							// Parse the JSON body from the response
+							const data = await response.json();
+							responseContent = data.response;
+							redirectUrl = data.thread_URL;
+						} catch (error) {
+							// If the fetch fails (network error, bad status code, or JSON parsing error)
+							throw error; // Re-throw the error so the main 'catch' block handles it
+						}
+						// Process and display the response
+						removeLoading();
+						const systemBubbleHtml = `<div class="message-bubble">${responseContent}</div>`;
+						appendMessage(systemBubbleHtml, 'system-message');
+						// Redirect to the new thread URL if a new one was created
+						if (newThread) {
+							if (redirectUrl && typeof redirectUrl === 'string' && redirectUrl.trim() !== '') {
+									// SUCCESS: Redirect the entire browser
+									window.location.href = redirectUrl;
+							} else {
+									// FAILURE: The API ran but didn't return a valid URL
+									throw new Error("The thread endpoint ran successfully, but no redirect URL was provided in the response.");
+							}
+						}
+          } catch (error) {
+            // Handle any API or network errors
+            removeLoading();
+            const errorHtml = `An error occurred: ${error.message}. Please check the console.`;
+            appendMessage(errorHtml, 'system-message');
+            console.error("API Error:", error);
+		      } finally {
+            // Re-enable input regardless of success or failure
+            chatInput.disabled = false;
+            // Focus the input for the next message
+            chatInput.focus();
+						responseContent = "";
+          }
+        }
+    
+        // Event Listener 1: When 'Enter' key is pressed
+        chatInput.addEventListener('keydown', function(event) {
+          // Check for Enter key (key code 13) and prevent default form submission
+          if (event.key === 'Enter' && !event.shiftKey) {
+            event.preventDefault();
+            sendMessage();
+          }
+        });
+
+        // Event Listener 2: Make the textarea auto-resize
+        chatInput.addEventListener('input', function() {
+          this.style.height = 'auto'; // Reset height
+          // Set the new height based on scroll height, up to a reasonable max (e.g., 6 lines)
+          this.style.height = Math.min(this.scrollHeight, 150) + 'px';
+        });
+      });
+    </script>
+  </body>
+</html>

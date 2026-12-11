@@ -17,3 +17,4 @@
 .tox
 **/build
 dist
+secrets.json
