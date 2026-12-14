@@ -4,6 +4,11 @@ requires = [
 ]
 build-backend = 'setuptools.build_meta'
 
+[tool.setuptools.packages.find]
+exclude = [
+    'askit_config'
+]
+
 [project]
 name = 'django-askit'
 version = '0.0.1'
