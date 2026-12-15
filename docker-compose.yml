@@ -1,0 +1,9 @@
+services:
+  web:
+    build: .
+    container_name: django_askit_web
+    restart: unless-stopped
+    volumes:
+      - ./db.sqlite3:/app/db.sqlite3
+    ports:
+      - "63000:8000"

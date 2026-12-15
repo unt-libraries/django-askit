@@ -78,6 +78,7 @@ git clone https://github.com/unt-libraries/django-askit
 python manage.py migrate
 ```
 
+
 ### Running the test project
 
 1. If you have made changes to the models, you will need to generate new migrations:
@@ -116,8 +117,25 @@ docker build -t askit .
 ```
 5. Run the container, keeping the container's database file in sync with your local version using a volume (you can name the container whatever you want, just make sure the image name matches the previous step):
 ```sh
-docker run -d -v ./db.sqlite3:/app/db.sqlite3 -p 8000:8000 --name askit_instance askit
+docker run -d -v ./db.sqlite3:/app/db.sqlite3 -p 63000:8000 --name askit_instance askit
 ```
+6. You may now view the site at localhost:63000
+
+
+### Docker compose alternative
+
+There is also a docker-compose file included in this repo if you find using that to be easier.
+1. In addition to installing Docker (linked in previous section), make sure you also have [Docker Compose](https://docs.docker.com/compose/install/).
+2. Copy the template secrets file to your own secrets file:
+```sh
+cp secrets.json.template secrets.json
+```
+3. Replace the stand-in values with the values appropriate for your own setup.
+4. Build and run the container (the database file is a volume and will remain synced with your local file):
+```sh
+docker compose up
+```
+5. You may now view the site at localhost:63000
 
 
 ## License
