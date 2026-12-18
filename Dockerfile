@@ -10,7 +10,6 @@ RUN pip install --upgrade pip
 RUN pip install .[all]
 RUN pip install gunicorn
 COPY manage.py ./
-RUN python manage.py migrate --noinput
 RUN python manage.py collectstatic --noinput
 EXPOSE 8000
 CMD ["gunicorn", "--bind", "0.0.0.0:8000", "askit_config.wsgi:application"]
